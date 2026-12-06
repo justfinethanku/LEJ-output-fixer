@@ -24,8 +24,7 @@ def create_preset(data, config_dir=None):
     if not isinstance(keep, bool):
         raise ValueError('keep_coding_instructions must be a JSON boolean.')
 
-    # User text is data, including quotes, YAML punctuation and Unicode.
-    # JSON strings are also YAML double-quoted scalars.
+    # Emit frontmatter via json.dumps because JSON strings are valid YAML double-quoted scalars.
     metadata = '\n'.join(
         f'{field}: {json.dumps(data[field], ensure_ascii=False)}'
         for field in ('name', 'description')
@@ -43,8 +42,7 @@ def create_preset(data, config_dir=None):
     directory = Path(config_dir).expanduser() / 'output-styles'
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f'{slug}.md'
-    # Stage outside the loader's *.md catalog, then publish the complete file
-    # without replacing an existing preset (including a symlink or racing save).
+    # Stage as .tmp outside *.md discovery and publish with os.link so existing files or symlinks are never replaced.
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=directory, prefix='.preset-',
@@ -56,8 +54,7 @@ def create_preset(data, config_dir=None):
         os.link(temporary, path)
     finally:
         if temporary is not None:
-            # Cleanup cannot undo publication or replace its original error.
-            # An alias left behind is a .tmp file, outside the style catalog.
+            # Suppress .tmp unlink errors so cleanup never masks publication errors or undoes a committed save.
             with suppress(OSError):
                 temporary.unlink()
     return {'path': str(path.resolve()), 'reference': data['name']}

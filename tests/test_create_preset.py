@@ -117,8 +117,6 @@ class PresetTests(PresetFixture, unittest.TestCase):
         path = self.config / 'output-styles/my-brief.md'
         observed = []
         def inspect_public_file(frame, event, _argument):
-            # Observe each Python interleaving in the saver without requiring
-            # any particular publication syscall or staging implementation.
             if frame.f_code.co_filename == str(SCRIPT) and event == 'line' and path.is_file():
                 content = path.read_text()
                 observed.append(content)
@@ -153,8 +151,6 @@ class PresetTests(PresetFixture, unittest.TestCase):
         target.write_text('Existing user content\n')
         real_link = os.link
         def replaced(source, destination):
-            # A second owner takes this name after staging; cleanup must only
-            # remove our temporary file, never their destination or its target.
             Path(destination).symlink_to(target)
             real_link(source, destination)
         with mock.patch.object(module.os, 'link', side_effect=replaced):
@@ -183,8 +179,6 @@ class PresetTests(PresetFixture, unittest.TestCase):
         path = Path(result['path'])
         self.assertEqual(result['reference'], self.data['name'])
         self.assertTrue(path.read_text().endswith(self.data['instructions']))
-        # The complete preset is committed even if its ignored staging alias
-        # remains. A delayed retry must never replace it with a new body.
         before = path.read_bytes()
         with self.assertRaises(FileExistsError):
             self.create(instructions='Delayed retry must not replace the save.')

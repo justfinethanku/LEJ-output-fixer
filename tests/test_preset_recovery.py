@@ -36,7 +36,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
             self.assertEqual(result[key], 0, result)
         for key in ('input_tokens', 'output_tokens'):
             self.assertEqual(result['usage'][key], 0, result)
-        # Hosts may annotate the selected catalog entry with '(current)'.
         return '\n'.join(line.replace(' (current):', ':')
                          for line in result['result'].split('\n'))
 
@@ -57,8 +56,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
         manifest = market / '.claude-plugin/plugin.json'
         original_manifest = manifest.read_bytes()
         original_version = json.loads(original_manifest)['version']
-        # Two fixture releases of this source exercise the real plugin manager
-        # without embedding a stale historical implementation in the test suite.
         next_manifest = json.loads(original_manifest)
         major, minor, patch = map(int, original_version.split('.'))
         next_manifest['version'] = f'{major}.{minor}.{patch + 1}'
@@ -88,8 +85,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
         renamed_bytes = renamed.read_bytes()
         self.assertIn('\n- Owned Brief: Original approved body\n', self.catalog())
 
-        # A later save owns the vacated filename. An old delayed retry must
-        # neither overwrite that successor nor alter the renamed original.
         successor = {**payload, 'name': 'Owned/Brief', 'description': 'New approved body',
                      'instructions': 'Keep the newer instructions.'}
         self.assertEqual(Path(json.loads(save(successor).stdout)['path']), original)
@@ -100,8 +95,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
         self.assertEqual(original.read_bytes(), successor_bytes)
         self.assertEqual(renamed.read_bytes(), renamed_bytes)
 
-        # Deleting a selected style leaves a stale preference. A later edit to
-        # another settings key is newer user data, not a snapshot to roll back.
         renamed.unlink()
         value = json.loads(user.read_text())
         value['env']['ADDED_AFTER_DELETE'] = 'preserve this edit'
@@ -117,7 +110,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
             self.assertNotIn('\n- Owned Brief:', text)
             self.assertIn('\n- Owned/Brief: New approved body\n', text)
             self.assertIn('\n- lej-output-fixer:Scannable:', text)
-            # Discovery itself must also preserve every setting.
             for path, expected in expected_settings.items():
                 self.assertEqual(json.loads(path.read_text()), expected)
         assert_state()
@@ -125,7 +117,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
         self.command('claude', 'plugin', 'update', 'lej-output-fixer@lej', '--json')
         self.installed_version(next_manifest['version'])
         assert_state()
-        # Repeating the update is an idempotent successful control.
         self.command('claude', 'plugin', 'update', 'lej-output-fixer@lej', '--json')
         self.installed_version(next_manifest['version'])
         assert_state()
@@ -135,8 +126,6 @@ class NativeRecoveryTests(PresetFixture, unittest.TestCase):
         self.installed_version(original_version)
         assert_state()
 
-        # Only explicit fixture deletion frees the successor's filename for a
-        # retry. Restoring it uses the frontmatter reference, not its old name.
         original.unlink()
         restored = Path(json.loads(save(payload).stdout)['path'])
         self.assertEqual(restored.read_bytes(), renamed_bytes)
