@@ -223,6 +223,28 @@ class PresetTests(PresetFixture, unittest.TestCase):
         self.assertFalse((self.config / 'settings.json').exists())
         self.assertFalse((self.home / '.claude').exists())
 
+    def test_cli_reports_unicode_save_and_retry_on_ascii_streams(self):
+        name = 'Résumé 短い'
+
+        def save():
+            return subprocess.run(
+                [sys.executable, '-B', '-S', str(SCRIPT)],
+                input=json.dumps({**self.data, 'name': name}).encode('ascii'),
+                env={'CLAUDE_CONFIG_DIR': str(self.config), 'PYTHONIOENCODING': 'ascii'},
+                capture_output=True, timeout=10,
+            )
+
+        saved = save()
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        result = json.loads(saved.stdout)
+        self.assertEqual(result['reference'], name)
+        path = Path(result['path'])
+        before = path.read_bytes()
+        retry = save()
+        self.assertEqual(retry.returncode, 1)
+        self.assertIn(path.name, json.loads(retry.stderr)['error'])
+        self.assertEqual(path.read_bytes(), before)
+
     def test_cli_reports_invalid_json_without_writing(self):
         completed = subprocess.run([sys.executable, str(SCRIPT)], input='{broken',
                                    text=True, capture_output=True, env=self.isolated_env(), timeout=10)
