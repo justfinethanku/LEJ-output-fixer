@@ -64,9 +64,9 @@ def main():
     try:
         result = create_preset(json.load(sys.stdin))
     except (ValueError, OSError) as error:
-        print(json.dumps({'error': str(error)}, ensure_ascii=False), file=sys.stderr)
+        print(json.dumps({'error': str(error)}), file=sys.stderr)
         return 1
-    print(json.dumps(result, ensure_ascii=False))
+    print(json.dumps(result))
     return 0
 
 
